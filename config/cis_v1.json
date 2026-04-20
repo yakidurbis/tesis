@@ -1,0 +1,13 @@
+{
+    "policy_name": "Hardening_Base_Linux",
+    "version": "1.0",
+    "controls": [
+        {
+            "id": "5.2.10",
+            "description": "Deshabilitar acceso root por SSH",
+            "file_path": "/etc/ssh/sshd_config",
+            "parameter": "PermitRootLogin",
+            "expected_value": "no"
+        }
+    ]
+}

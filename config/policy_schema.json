@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SCM Policy Schema",
+  "type": "object",
+  "required": ["policy_name", "version", "controls"],
+  "properties": {
+    "policy_name": {"type": "string"},
+    "version": {"type": "string"},
+    "controls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "description", "file_path", "parameter", "expected_value"],
+        "properties": {
+          "id": {"type": "string"},
+          "description": {"type": "string"},
+          "file_path": {"type": "string"},
+          "parameter": {"type": "string"},
+          "expected_value": {"type": ["string", "number", "boolean"]}
+        }
+      }
+    }
+  }
+}

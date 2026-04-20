@@ -1,0 +1,4 @@
+---
+# Default variables for ssh_hardening role
+# Keep minimal: role enforces `PermitRootLogin` set to `no` by default
+permit_root_login: 'no'

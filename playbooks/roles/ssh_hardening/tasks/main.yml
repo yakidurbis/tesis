@@ -1,0 +1,11 @@
+---
+# Idempotent tasks to enforce PermitRootLogin no in sshd_config
+- name: Ensure PermitRootLogin is set to no
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^\s*PermitRootLogin\s+'
+    line: 'PermitRootLogin no'
+    state: present
+    create: no
+    backup: yes
+  notify: Restart sshd
