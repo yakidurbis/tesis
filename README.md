@@ -148,6 +148,41 @@ Ejecutar con detección de drift:
 python -m core.scanner --policy config/cis_v1.json --db --node server01 --drift
 ```
 
+Ejecución periódica (watch mode):
+
+```bash
+python -m core.scanner --policy config/cis_v1.json --db --node server01 --drift --watch --interval 3600
+```
+
+---
+
+## Ejecución periódica
+
+### Watch mode (scanner)
+
+```bash
+python -m core.scanner --policy config/cis_v1.json --db --drift --watch --interval 3600
+```
+
+Ejecuta el scan en bucle cada `--interval` segundos. Cada ciclo persiste
+resultados, detecta drift y (opcional) remedia.
+
+### Systemd timer (Linux)
+
+```bash
+# Instalar service + timer
+sudo cp deploy/scanner.service /etc/systemd/system/
+sudo cp deploy/scanner.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now scanner.timer
+
+# Ver estado
+sudo systemctl status scanner.timer
+sudo journalctl -u scanner.service
+```
+
+El timer ejecuta el scanner cada hora con persistencia y drift detection.
+
 ---
 
 ## Remediación
@@ -235,6 +270,8 @@ uvicorn controller.api:app --host 0.0.0.0 --port 8000
 
 Endpoints:
 - `GET /api/v1/drift` — eventos de drift
+- `GET /api/v1/scans` — resultados de escaneos (filtro por `run_id`, `node`)
+- `GET /api/v1/status` — estado del nodo y últimos runs
 
 ---
 
@@ -261,7 +298,7 @@ Endpoints:
 
 - [x] Detección de configuration drift
 - [x] Persistencia en base de datos (SQLite)
-- [ ] Ejecución periódica (cron/systemd timer)
+- [x] Ejecución periódica (systemd timer + watch mode)
 
 ### Fase 5
 

@@ -1,0 +1,17 @@
+[Unit]
+Description=SCM Security Scanner Service
+After=network.target
+
+[Service]
+Type=oneshot
+User=scm
+Group=scm
+WorkingDirectory=/opt/scm_security
+ExecStart=/usr/bin/env python -m core.scanner \
+    --policy /opt/scm_security/config/cis_v1.json \
+    --db --node %H --drift
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

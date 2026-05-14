@@ -4,11 +4,13 @@ Usage:
     python -m core.scanner --policy config/cis_v1.json
     python -m core.scanner --policy config/cis_v1.json --db --node server01
     python -m core.scanner --policy config/cis_v1.json --remediate
+    python -m core.scanner --policy config/cis_v1.json --db --watch --interval 3600
 """
 import argparse
 import json
 import platform
 import sys
+import time
 from pathlib import Path
 
 from .engine import ScannerEngine
@@ -18,7 +20,7 @@ from .remediation import remediate
 from controller.db import init_db, insert_scan_result, generate_run_id
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description='SCM Security scanner')
     parser.add_argument('--policy', '-p', required=True,
                         help='Path to policy JSON file')
@@ -43,10 +45,15 @@ def main():
                         help='Ansible inventory file')
     parser.add_argument('--dry-run', action='store_true',
                         help='Show what remediation would do without running')
-    args = parser.parse_args()
+    parser.add_argument('--watch', action='store_true',
+                        help='Run continuously in watch mode')
+    parser.add_argument('--interval', type=int, default=3600,
+                        help='Seconds between scans in watch mode (default: 3600)')
+    return parser.parse_args(argv)
 
-    logger = setup_logging('scm_scanner', verbose=args.verbose)
 
+def run_scan(args, logger, db_engine=None):
+    """Execute a single scan cycle. Returns the raw results."""
     engine = ScannerEngine(policy_path=args.policy, logger=logger)
     raw_results = engine.run()
 
@@ -65,7 +72,8 @@ def main():
         print(out)
 
     if args.db or args.drift:
-        db_engine = init_db(args.db_path)
+        if db_engine is None:
+            db_engine = init_db(args.db_path)
         for r in raw_results:
             insert_scan_result(
                 engine=db_engine,
@@ -83,21 +91,18 @@ def main():
         })
 
     if args.drift:
-        if not args.db and not args.db_path:
-            logger.warning('Drift detection requires --db, skipping')
+        count = detect_drift(
+            node=args.node,
+            current_results=raw_results,
+            db_path=args.db_path,
+            logger=logger,
+        )
+        if count > 0:
+            logger.warning('Drift events detected', extra={
+                'count': count, 'run_id': run_id,
+            })
         else:
-            count = detect_drift(
-                node=args.node,
-                current_results=raw_results,
-                db_path=args.db_path,
-                logger=logger,
-            )
-            if count > 0:
-                logger.warning('Drift events detected', extra={
-                    'count': count, 'run_id': run_id,
-                })
-            else:
-                logger.info('No drift detected', extra={'run_id': run_id})
+            logger.info('No drift detected', extra={'run_id': run_id})
 
     if args.remediate or args.dry_run:
         remediation_result = remediate(
@@ -114,6 +119,26 @@ def main():
                 'remediated': remediation_result['remediated'],
                 'failed': remediation_result['failed'],
             })
+
+    return raw_results
+
+
+def main():
+    args = parse_args()
+    logger = setup_logging('scm_scanner', verbose=args.verbose)
+
+    if args.watch:
+        logger.info('Watch mode started', extra={
+            'interval': args.interval, 'node': args.node,
+        })
+        db_engine = init_db(args.db_path) if (args.db or args.drift) else None
+        while True:
+            run_scan(args, logger, db_engine)
+            logger.info('Sleeping for %d seconds until next scan',
+                         args.interval, extra={'interval': args.interval})
+            time.sleep(args.interval)
+    else:
+        run_scan(args, logger)
 
 
 if __name__ == '__main__':
