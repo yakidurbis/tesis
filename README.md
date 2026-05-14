@@ -152,10 +152,27 @@ python -m core.scanner --policy config/cis_v1.json --db --node server01 --drift
 
 ## Remediación
 
-Ejecutar playbook de Ansible:
+### Automática (motor de remediación)
+
+```bash
+python -m core.scanner --policy config/cis_v1.json --remediate
+```
+
+El motor:
+1. Filtra controles con status `fail` que tengan `remediation.role` definido.
+2. Agrupa por rol para evitar ejecuciones duplicadas.
+3. Ejecuta `ansible-playbook playbooks/remediate.yml -e "target_role=<rol>"`.
+
+### Manual (Ansible)
 
 ```bash
 ansible-playbook playbooks/remediate.yml
+```
+
+### Dry-run
+
+```bash
+python -m core.scanner --policy config/cis_v1.json --dry-run
 ```
 
 Objetivo:
@@ -238,7 +255,7 @@ Endpoints:
 ### Fase 3
 
 - [x] Implementación de roles Ansible por control (ssh_hardening)
-- [ ] Motor de remediación automático
+- [x] Motor de remediación automática
 
 ### Fase 4
 

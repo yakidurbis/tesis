@@ -17,7 +17,8 @@
               "type": { "enum": ["file_parameter"] },
               "file_path": {"type": "string"},
               "parameter": {"type": "string"},
-              "expected_value": {"type": ["string", "number", "boolean"]}
+              "expected_value": {"type": ["string", "number", "boolean"]},
+              "remediation": {"$ref": "#/$defs/remediation"}
             },
             "required": ["file_path", "parameter", "expected_value"]
           },
@@ -26,7 +27,8 @@
               "type": { "enum": ["file_content"] },
               "file_path": {"type": "string"},
               "pattern": {"type": "string"},
-              "should_match": {"type": "boolean"}
+              "should_match": {"type": "boolean"},
+              "remediation": {"$ref": "#/$defs/remediation"}
             },
             "required": ["file_path", "pattern"]
           },
@@ -35,7 +37,8 @@
               "type": { "enum": ["service_status"] },
               "service_name": {"type": "string"},
               "state": {"type": "string"},
-              "enabled": {"type": "boolean"}
+              "enabled": {"type": "boolean"},
+              "remediation": {"$ref": "#/$defs/remediation"}
             },
             "required": ["service_name"]
           },
@@ -45,7 +48,8 @@
               "file_path": {"type": "string"},
               "expected_mode": {"type": "string"},
               "expected_owner": {"type": "string"},
-              "expected_group": {"type": "string"}
+              "expected_group": {"type": "string"},
+              "remediation": {"$ref": "#/$defs/remediation"}
             },
             "required": ["file_path"]
           },
@@ -53,11 +57,22 @@
             "properties": {
               "type": { "enum": ["kernel_parameter"] },
               "parameter": {"type": "string"},
-              "expected_value": {"type": ["string", "number"]}
+              "expected_value": {"type": ["string", "number"]},
+              "remediation": {"$ref": "#/$defs/remediation"}
             },
             "required": ["parameter", "expected_value"]
           }
         ]
+      }
+    }
+  },
+  "$defs": {
+    "remediation": {
+      "type": "object",
+      "required": ["role"],
+      "properties": {
+        "role": {"type": "string"},
+        "playbook": {"type": "string"}
       }
     }
   }

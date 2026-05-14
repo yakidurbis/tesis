@@ -1,0 +1,4 @@
+---
+ip_forward: '0'
+send_redirects: '0'
+accept_redirects: '0'

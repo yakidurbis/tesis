@@ -3,6 +3,7 @@
 Usage:
     python -m core.scanner --policy config/cis_v1.json
     python -m core.scanner --policy config/cis_v1.json --db --node server01
+    python -m core.scanner --policy config/cis_v1.json --remediate
 """
 import argparse
 import json
@@ -13,6 +14,7 @@ from pathlib import Path
 from .engine import ScannerEngine
 from .drift import detect_drift
 from .log import setup_logging
+from .remediation import remediate
 from controller.db import init_db, insert_scan_result, generate_run_id
 
 
@@ -32,6 +34,15 @@ def main():
                         help='Enable debug logging')
     parser.add_argument('--drift', action='store_true',
                         help='Enable drift detection (requires --db)')
+    parser.add_argument('--remediate', action='store_true',
+                        help='Auto-remediate failing controls via Ansible')
+    parser.add_argument('--remediate-playbook',
+                        default='playbooks/remediate.yml',
+                        help='Ansible playbook for remediation')
+    parser.add_argument('--remediate-inventory',
+                        help='Ansible inventory file')
+    parser.add_argument('--dry-run', action='store_true',
+                        help='Show what remediation would do without running')
     args = parser.parse_args()
 
     logger = setup_logging('scm_scanner', verbose=args.verbose)
@@ -87,6 +98,22 @@ def main():
                 })
             else:
                 logger.info('No drift detected', extra={'run_id': run_id})
+
+    if args.remediate or args.dry_run:
+        remediation_result = remediate(
+            results=raw_results,
+            policy=engine.policy,
+            playbook=args.remediate_playbook,
+            inventory=args.remediate_inventory,
+            dry_run=args.dry_run,
+            logger=logger,
+        )
+        if not args.dry_run:
+            logger.info('Remediation complete', extra={
+                'total': remediation_result['total'],
+                'remediated': remediation_result['remediated'],
+                'failed': remediation_result['failed'],
+            })
 
 
 if __name__ == '__main__':

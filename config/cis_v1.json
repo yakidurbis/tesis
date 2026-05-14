@@ -8,7 +8,8 @@
             "description": "Deshabilitar acceso root por SSH",
             "file_path": "/etc/ssh/sshd_config",
             "parameter": "PermitRootLogin",
-            "expected_value": "no"
+            "expected_value": "no",
+            "remediation": { "role": "ssh_hardening" }
         },
         {
             "id": "5.2.1",
@@ -16,7 +17,8 @@
             "description": "Asegurar que el protocolo SSH está en la versión 2",
             "file_path": "/etc/ssh/sshd_config",
             "parameter": "Protocol",
-            "expected_value": "2"
+            "expected_value": "2",
+            "remediation": { "role": "ssh_hardening" }
         },
         {
             "id": "5.2.2",
@@ -24,7 +26,8 @@
             "description": "Asegurar que LogLevel es INFO o VERBOSE en SSH",
             "file_path": "/etc/ssh/sshd_config",
             "parameter": "LogLevel",
-            "expected_value": "INFO"
+            "expected_value": "INFO",
+            "remediation": { "role": "ssh_hardening" }
         },
         {
             "id": "5.2.6",
@@ -32,7 +35,8 @@
             "description": "Asegurar que X11Forwarding está deshabilitado",
             "file_path": "/etc/ssh/sshd_config",
             "parameter": "X11Forwarding",
-            "expected_value": "no"
+            "expected_value": "no",
+            "remediation": { "role": "ssh_hardening" }
         },
         {
             "id": "1.1.9",
@@ -41,7 +45,8 @@
             "file_path": "/etc/passwd",
             "expected_mode": "644",
             "expected_owner": "root",
-            "expected_group": "root"
+            "expected_group": "root",
+            "remediation": { "role": "file_permissions" }
         },
         {
             "id": "1.1.10",
@@ -50,7 +55,8 @@
             "file_path": "/etc/shadow",
             "expected_mode": "640",
             "expected_owner": "root",
-            "expected_group": "shadow"
+            "expected_group": "shadow",
+            "remediation": { "role": "file_permissions" }
         },
         {
             "id": "1.1.11",
@@ -59,28 +65,32 @@
             "file_path": "/etc/group",
             "expected_mode": "644",
             "expected_owner": "root",
-            "expected_group": "root"
+            "expected_group": "root",
+            "remediation": { "role": "file_permissions" }
         },
         {
             "id": "3.1.1",
             "type": "kernel_parameter",
             "description": "Deshabilitar IP forwarding",
             "parameter": "net.ipv4.ip_forward",
-            "expected_value": "0"
+            "expected_value": "0",
+            "remediation": { "role": "kernel_hardening" }
         },
         {
             "id": "3.1.2",
             "type": "kernel_parameter",
             "description": "Deshabilitar envío de redirects ICMP",
             "parameter": "net.ipv4.conf.all.send_redirects",
-            "expected_value": "0"
+            "expected_value": "0",
+            "remediation": { "role": "kernel_hardening" }
         },
         {
             "id": "3.1.3",
             "type": "kernel_parameter",
             "description": "Deshabilitar aceptación de redirects ICMP",
             "parameter": "net.ipv4.conf.all.accept_redirects",
-            "expected_value": "0"
+            "expected_value": "0",
+            "remediation": { "role": "kernel_hardening" }
         },
         {
             "id": "2.1.1",
@@ -88,7 +98,8 @@
             "description": "Asegurar que el servicio cron está activo",
             "service_name": "cron",
             "state": "active",
-            "enabled": true
+            "enabled": true,
+            "remediation": { "role": "service_hardening" }
         },
         {
             "id": "2.1.2",
@@ -96,7 +107,8 @@
             "description": "Asegurar que rsyslog está activo",
             "service_name": "rsyslog",
             "state": "active",
-            "enabled": true
+            "enabled": true,
+            "remediation": { "role": "service_hardening" }
         },
         {
             "id": "2.1.3",
@@ -104,7 +116,8 @@
             "description": "Asegurar que sshd está activo",
             "service_name": "sshd",
             "state": "active",
-            "enabled": true
+            "enabled": true,
+            "remediation": { "role": "service_hardening" }
         },
         {
             "id": "1.2.1",

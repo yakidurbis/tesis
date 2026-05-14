@@ -1,12 +1,13 @@
 ---
-name: Remediation playbook for CIS controls
-hosts: all
-become: true
-gather_facts: true
-vars:
-	ansible_become: true
-tasks:
-	- name: Apply SSH hardening role
-		include_role:
-			name: ssh_hardening
-		tags: ['ssh', 'cis', 'remediate']
+- name: Remediation playbook for CIS controls
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    ansible_become: true
+    target_role: ssh_hardening
+  tasks:
+    - name: Apply remediation role
+      ansible.builtin.include_role:
+        name: "{{ target_role }}"
+      tags: ['remediate']
