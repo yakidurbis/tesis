@@ -239,3 +239,51 @@ escanear → detectar → corregir.
 - Marcado `[x] Motor de remediación automática` en Fase 3 del roadmap.
 - Añadida documentación de remediación automática y dry-run.
 - Añadidos flags `--remediate`, `--dry-run` en ejemplos de uso.
+
+## 2026-05-14 — Ejecución periódica
+
+Commit: `50f98cf`
+
+### Resumen
+
+Implementación de ejecución periódica del scanner mediante systemd timer
+y modo continuo (`--watch`) para monitoreo constante de configuración.
+
+### Cambios realizados
+
+#### deploy/scanner.service (nuevo)
+
+- Unidad systemd tipo `oneshot` que ejecuta el scanner con persistencia
+  (`--db`) y detección de drift (`--drift`).
+- Usa `%H` como identificador de nodo automático.
+- Logs enviados a journald.
+
+#### deploy/scanner.timer (nuevo)
+
+- Timer systemd que activa `scanner.service` cada hora
+  (`OnCalendar=hourly`).
+- `Persistent=true`: ejecuta scans atrasados después de boot.
+- `RandomizedDelaySec=60`: evita picos de carga.
+
+#### core/scanner.py — Refactorizado para modo continuo
+
+- `parse_args()` extraída como función independiente para testabilidad.
+- `run_scan()` extraída como función reutilizable que ejecuta un ciclo
+  completo de scan + persistencia + drift + remediación.
+- Nuevo flag `--watch`: ejecuta `run_scan()` en bucle infinito.
+- Nuevo flag `--interval`: segundos entre scans (default 3600).
+- La DB se inicializa una sola vez al entrar en watch mode.
+
+#### controller/api.py — Nuevos endpoints
+
+- `GET /api/v1/scans`: consulta resultados de escaneos, filtrable por
+  `run_id` y `node`.
+- `GET /api/v1/status`: estado del nodo (hostname, últimos run_ids).
+
+#### README.md
+
+- Marcado `[x] Ejecución periódica (systemd timer + watch mode)` en
+  Fase 4 del roadmap.
+- Añadida sección de `Ejecución periódica` con documentación de watch
+  mode e instalación de systemd timer.
+- Añadidos endpoints `/api/v1/scans` y `/api/v1/status` en sección API.
