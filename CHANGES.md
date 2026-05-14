@@ -121,3 +121,42 @@ Añadidas dependencias de desarrollo: `pytest>=7.0`, `pytest-mock>=3.10`.
 - Documentados flags `--db`, `--node`, `--drift`.
 - Añadida sección de API REST.
 - Estructura del proyecto actualizada.
+
+## 2026-05-14 — Structured JSON logging
+
+Commit: `10152fa`
+
+### Resumen
+
+Implementación de logging estructurado en formato JSON para todos los módulos
+del proyecto, reemplazando el formato de texto plano anterior.
+
+### Cambios realizados
+
+#### core/log.py — Módulo de logging estructurado (nuevo)
+
+- `JsonFormatter`: convierte cada registro de log a una línea JSON con campos:
+  `timestamp` (ISO 8601 UTC), `level`, `logger`, `message`, `module`, `line`.
+- `setup_logging(name, verbose)`: factory que crea y configura un logger
+  con el formateador JSON.
+- Soporta campos adicionales vía `extra={...}` en cada llamada de log.
+- Los valores `None` se omiten automáticamente del JSON de salida.
+
+#### core/scanner.py
+
+- Reemplazado `setup_logging()` local por `core.log.setup_logging()`.
+- Logs ahora incluyen contexto estructurado: `run_id`, `count`, `path`, `node`.
+- Eliminada dependencia directa del módulo `logging`.
+
+#### core/engine.py
+
+- Log de errores ahora incluye `control_id` y `control_type` como campos JSON.
+
+#### core/drift.py
+
+- Logs reescritos con `extra=` para incluir `control_id`, `old_status`,
+  `new_status`, `severity`, `node` como datos estructurados.
+
+#### README.md
+
+- Marcado `[x] Logging estructurado (JSON)` en Fase 2 del roadmap.
