@@ -290,7 +290,7 @@ y modo continuo (`--watch`) para monitoreo constante de configuración.
 
 ## 2026-05-14 — Métricas de cumplimiento y reportes HTML
 
-Commit: `4bf265c`
+Commit: `da32e1a`
 
 ### Resumen
 
