@@ -160,3 +160,82 @@ del proyecto, reemplazando el formato de texto plano anterior.
 #### README.md
 
 - Marcado `[x] Logging estructurado (JSON)` en Fase 2 del roadmap.
+
+## 2026-05-14 — Motor de remediación automática
+
+Commit: `2ba22b0`
+
+### Resumen
+
+Implementación del motor de remediación automática que ejecuta roles Ansible
+para corregir controles CIS con estado `fail`, cerrando el ciclo
+escanear → detectar → corregir.
+
+### Cambios realizados
+
+#### core/remediation.py — Motor de remediación (nuevo)
+
+- `_group_failing_controls()`: filtra resultados con `status: fail`, los agrupa
+  por `remediation.role` definido en la política.
+- `remediate()`: para cada rol único ejecuta el playbook de Ansible con
+  `target_role=<rol>`. Soporta dry-run, inventory personalizado y logging
+  estructurado.
+- Retorna resumen con `total`, `remediated`, `failed`, `skipped` y detalle
+  por rol.
+
+#### core/ansible_runner.py — Refactorizado
+
+- Ahora retorna un dict estructurado (`returncode`, `stdout`, `stderr`,
+  `success`) en vez de solo `int`.
+- Soporta parámetro `tags` para filtrar tasks específicas del playbook.
+- Usa `capture_output=True` para recolectar stdout/stderr.
+
+#### playbooks/remediate.yml — Playbook dinámico
+
+- Ahora usa `{{ target_role }}` como variable para incluir el rol
+  correspondiente, permitiendo un solo playbook para todos los roles.
+
+#### Roles Ansible (nuevos)
+
+- **kernel_hardening**: configura sysctl para deshabilitar IP forwarding,
+  send_redirects y accept_redirects usando `ansible.posix.sysctl`.
+- **file_permissions**: corrige permisos de `/etc/passwd` (0644 root:root),
+  `/etc/shadow` (0640 root:shadow), `/etc/group` (0644 root:root).
+- **service_hardening**: asegura que cron, rsyslog y sshd estén running y
+  enabled.
+
+#### config/policy_schema.json
+
+- Añadida definición `$defs.remediation` con campos `role` (string, required)
+  y `playbook` (string, optional).
+- Cada variante de control (`oneOf`) ahora incluye `remediation` como campo
+  opcional.
+
+#### config/cis_v1.json
+
+- 13 de 14 controles ahora tienen `remediation.role` mapeado al rol Ansible
+  correspondiente:
+  - Controles SSH (5.2.x) → `ssh_hardening`
+  - Controles de permisos (1.1.x) → `file_permissions`
+  - Controles kernel (3.1.x) → `kernel_hardening`
+  - Controles de servicios (2.1.x) → `service_hardening`
+
+#### core/scanner.py — Nuevos flags CLI
+
+- `--remediate`: ejecuta remediación automática post-scan.
+- `--remediate-playbook`: ruta al playbook (default: `playbooks/remediate.yml`).
+- `--remediate-inventory`: inventario Ansible personalizado.
+- `--dry-run`: simula la remediación sin ejecutar Ansible.
+
+#### tests/test_remediation.py (nuevo — 7 tests)
+
+- `TestGroupFailingControls` (4 tests): grouping por rol, sin fails,
+  controles sin remediation, sin role.
+- `TestRemediate` (3 tests): dry-run retorna skipped, sin controles
+  fallando, dry-run muestra roles y control_ids.
+
+#### README.md
+
+- Marcado `[x] Motor de remediación automática` en Fase 3 del roadmap.
+- Añadida documentación de remediación automática y dry-run.
+- Añadidos flags `--remediate`, `--dry-run` en ejemplos de uso.
