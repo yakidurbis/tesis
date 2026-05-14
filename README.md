@@ -26,12 +26,14 @@ El diseño es modular, escalable y orientado a automatización, alineado con pr�
 - Ejecuta auditorías de seguridad.
 - Evalúa políticas definidas en JSON.
 - Genera resultados estructurados para análisis y reporting.
+- Opcionalmente persiste resultados en base de datos SQLite.
 
 ### Policy Engine
 
 - Define controles de seguridad tipo CIS.
 - Permite versionado de políticas.
 - Soporta validación de políticas con esquemas JSON.
+- Tipos de control: `file_parameter`, `file_content`, `service_status`, `file_permission`, `kernel_parameter`.
 
 ### Remediation Engine
 
@@ -39,14 +41,17 @@ El diseño es modular, escalable y orientado a automatización, alineado con pr�
 - Aplica correcciones idempotentes.
 - Apoya roles reutilizables para cada control.
 
-### Drift Detection (futuro)
+### Drift Detection
 
-- Monitoreo de cambios en configuraciones.
-- Detección de desviaciones respecto al estado deseado.
+- Compara resultados de escaneos consecutivos.
+- Detecta desviaciones respecto al estado anterior.
+- Clasifica eventos por severidad (high/info/medium).
+- Persiste eventos en base de datos SQLite.
 
 ### Reporting
 
 - Produce resultados en JSON.
+- API REST con FastAPI para consultar resultados y eventos de drift.
 - Base para métricas de cumplimiento y dashboards.
 
 ---
@@ -56,20 +61,32 @@ El diseño es modular, escalable y orientado a automatización, alineado con pr�
 ```text
 scm_security/
 ├── core/
-│   ├── scanner.py
-│   ├── engine.py
-│   └── checks.py
+│   ├── __init__.py
+│   ├── scanner.py          # CLI entrypoint
+│   ├── engine.py           # Motor de auditoría + factory de checks
+│   ├── checks.py           # Implementaciones de checks
+│   ├── drift.py            # Detección de configuration drift
+│   └── ansible_runner.py   # Wrapper para ansible-playbook
 ├── config/
-│   └── cis_v1.json
-├── playbooks/
-│   └── remediate.yml
+│   ├── cis_v1.json         # Política de hardening CIS
+│   └── policy_schema.json  # Validación JSON Schema
 ├── controller/
-│   ├── api.py
-│   └── db.py
-├── deploy/
-│   └── controller.service
+│   ├── api.py              # API REST FastAPI
+│   └── db.py               # Modelos SQLAlchemy
+├── playbooks/
+│   ├── remediate.yml       # Playbook principal
+│   └── roles/
+│       └── ssh_hardening/  # Role de ejemplo
+├── tests/
+│   ├── __init__.py
+│   ├── conftest.py
+│   ├── test_checks.py
+│   ├── test_engine.py
+│   └── test_drift.py
 ├── scripts/
 │   └── scan.sh
+├── deploy/
+│   └── controller.service
 ├── requirements.txt
 └── README.md
 ```
@@ -79,7 +96,7 @@ scm_security/
 ## Requisitos
 
 - Python 3.10+
-- Ansible
+- Ansible (para remediación)
 - Linux (Ubuntu recomendado para pruebas iniciales)
 
 ---
@@ -99,19 +116,36 @@ pip install -r requirements.txt
 Ejecutar auditoría:
 
 ```bash
-python -m core.scanner --policy config/cis_v1.json --output results.json
+python -m core.scanner --policy config/cis_v1.json
 ```
 
 Salida esperada:
 
 ```json
 {
-  "ssh_root_login": {
-    "status": "FAIL",
-    "expected": "no",
-    "current": "yes"
-  }
+  "run_id": null,
+  "results": [
+    {
+      "id": "5.2.10",
+      "type": "file_parameter",
+      "description": "Deshabilitar acceso root por SSH",
+      "status": "pass",
+      "detail": { ... }
+    }
+  ]
 }
+```
+
+Ejecutar auditoría con persistencia en DB:
+
+```bash
+python -m core.scanner --policy config/cis_v1.json --db --node server01
+```
+
+Ejecutar con detección de drift:
+
+```bash
+python -m core.scanner --policy config/cis_v1.json --db --node server01 --drift
 ```
 
 ---
@@ -125,7 +159,6 @@ ansible-playbook playbooks/remediate.yml
 ```
 
 Objetivo:
-
 - Corregir configuraciones inseguras.
 - Mantener idempotencia (no aplicar cambios innecesarios).
 
@@ -137,24 +170,54 @@ Ejemplo (`config/cis_v1.json`):
 
 ```json
 {
-  "ssh_root_login": {
-    "description": "Disable SSH root login",
-    "expected": "no",
-    "check": "grep PermitRootLogin /etc/ssh/sshd_config",
-    "remediation": "ansible_role:ssh"
-  }
+  "policy_name": "Hardening_Base_Linux",
+  "version": "1.0",
+  "controls": [
+    {
+      "id": "5.2.10",
+      "type": "file_parameter",
+      "description": "Deshabilitar acceso root por SSH",
+      "file_path": "/etc/ssh/sshd_config",
+      "parameter": "PermitRootLogin",
+      "expected_value": "no"
+    }
+  ]
 }
 ```
+
+Tipos de control soportados:
+- `file_parameter` — parámetro key/value en archivo plano
+- `file_content` — búsqueda de patrón regex en archivo
+- `service_status` — estado de servicio systemd
+- `file_permission` — permisos, owner y grupo de archivo
+- `kernel_parameter` — parámetros sysctl
 
 ---
 
 ## Testing
 
-Se implementarán:
+```bash
+pytest tests/ -v
+```
 
-- Tests unitarios de checks individuales.
-- Tests de integración del scanner y la remediación.
-- Validación de políticas con JSON Schema.
+Tests implementados:
+- Tests unitarios de cada tipo de check.
+- Tests del motor de auditoría (engine + factory).
+- Tests de detección de drift.
+- Validación de políticas con JSON Schema (integrada).
+
+---
+
+## API REST
+
+Iniciar el controller:
+
+```bash
+uvicorn controller.api:app --host 0.0.0.0 --port 8000
+```
+
+Endpoints:
+- `GET /api/v1/drift` — eventos de drift
 
 ---
 
@@ -164,23 +227,24 @@ Se implementarán:
 
 - [x] Scanner básico funcional
 - [x] Políticas en JSON
-- [ ] Integración básica con Ansible
+- [x] Integración básica con Ansible
 
 ### Fase 2
 
-- [ ] Validación de políticas con `jsonschema`
-- [ ] Modularización de checks
-- [ ] Logging estructurado
+- [x] Validación de políticas con `jsonschema`
+- [x] Modularización de checks (5 tipos)
+- [ ] Logging estructurado (JSON)
 
 ### Fase 3
 
-- [ ] Implementación de roles Ansible por control
+- [x] Implementación de roles Ansible por control (ssh_hardening)
 - [ ] Motor de remediación automático
 
 ### Fase 4
 
-- [ ] Detección de configuration drift
-- [ ] Ejecución periódica (cron/daemon)
+- [x] Detección de configuration drift
+- [x] Persistencia en base de datos (SQLite)
+- [ ] Ejecución periódica (cron/systemd timer)
 
 ### Fase 5
 
@@ -200,7 +264,7 @@ Se implementarán:
 
 ### Flujo de trabajo
 
-1. Crear nuevo check en `core/checks.py` o en `core/`.
+1. Crear nuevo check en `core/checks.py`.
 2. Añadir política en `config/`.
 3. Crear rol de Ansible si aplica.
 4. Añadir test correspondiente.
