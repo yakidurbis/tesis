@@ -113,13 +113,14 @@ def detect_drift(node: str, current_results: List[Dict],
 
     run_ids = get_latest_run_ids(engine, node=node, limit=2)
     if len(run_ids) < 2:
-        logger.info('Need at least 2 scans to detect drift (found %d)', len(run_ids))
+        logger.info('Need at least 2 scans to detect drift',
+                     extra={'found': len(run_ids), 'node': node})
         return 0
 
     previous_results = query_scan_results(engine, run_id=run_ids[1], node=node)
 
     if not previous_results:
-        logger.info('No previous scan results for node %s, skipping drift', node)
+        logger.info('No previous scan results for node', extra={'node': node})
         return 0
 
     normalized_prev = []
@@ -147,9 +148,11 @@ def detect_drift(node: str, current_results: List[Dict],
             diff=diff_text,
             run_id=current_run_id,
         )
-        logger.warning(
-            'Drift detected: %s %s -> %s (%s)',
-            ev['control_id'], ev['old_status'], ev['new_status'], ev['severity'],
-        )
+        logger.warning('Drift event', extra={
+            'control_id': ev['control_id'],
+            'old_status': ev['old_status'],
+            'new_status': ev['new_status'],
+            'severity': ev['severity'],
+        })
 
     return len(drift_events_list)

@@ -233,7 +233,7 @@ Endpoints:
 
 - [x] Validación de políticas con `jsonschema`
 - [x] Modularización de checks (5 tipos)
-- [ ] Logging estructurado (JSON)
+- [x] Logging estructurado (JSON)
 
 ### Fase 3
 

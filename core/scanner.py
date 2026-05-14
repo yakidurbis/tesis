@@ -6,24 +6,14 @@ Usage:
 """
 import argparse
 import json
-import logging
 import platform
 import sys
 from pathlib import Path
 
 from .engine import ScannerEngine
 from .drift import detect_drift
+from .log import setup_logging
 from controller.db import init_db, insert_scan_result, generate_run_id
-
-
-def setup_logging(verbose: bool = False):
-    logger = logging.getLogger('scm_scanner')
-    handler = logging.StreamHandler(sys.stdout)
-    fmt = '%(asctime)s %(levelname)s %(name)s %(message)s'
-    handler.setFormatter(logging.Formatter(fmt))
-    logger.addHandler(handler)
-    logger.setLevel(logging.DEBUG if verbose else logging.INFO)
-    return logger
 
 
 def main():
@@ -44,7 +34,7 @@ def main():
                         help='Enable drift detection (requires --db)')
     args = parser.parse_args()
 
-    logger = setup_logging(verbose=args.verbose)
+    logger = setup_logging('scm_scanner', verbose=args.verbose)
 
     engine = ScannerEngine(policy_path=args.policy, logger=logger)
     raw_results = engine.run()
@@ -57,7 +47,9 @@ def main():
 
     if args.output:
         Path(args.output).write_text(out, encoding='utf-8')
-        logger.info('Results written to %s', args.output)
+        logger.info('Results written to file', extra={
+            'path': args.output, 'run_id': run_id,
+        })
     else:
         print(out)
 
@@ -75,12 +67,13 @@ def main():
                 run_id=run_id,
                 policy_version=policy_version,
             )
-        logger.info('Persisted %d results to DB (run_id=%s)',
-                     len(raw_results), run_id)
+        logger.info('Persisted scan results to DB', extra={
+            'count': len(raw_results), 'run_id': run_id, 'node': args.node,
+        })
 
     if args.drift:
         if not args.db and not args.db_path:
-            logger.warning('--drift requires --db, skipping drift detection')
+            logger.warning('Drift detection requires --db, skipping')
         else:
             count = detect_drift(
                 node=args.node,
@@ -89,9 +82,11 @@ def main():
                 logger=logger,
             )
             if count > 0:
-                logger.warning('Drift detected: %d event(s)', count)
+                logger.warning('Drift events detected', extra={
+                    'count': count, 'run_id': run_id,
+                })
             else:
-                logger.info('No drift detected')
+                logger.info('No drift detected', extra={'run_id': run_id})
 
 
 if __name__ == '__main__':

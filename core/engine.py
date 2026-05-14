@@ -61,7 +61,10 @@ class ScannerEngine:
                     'detail': res,
                 })
             except Exception as e:
-                self.logger.exception('Error running control %s', c.get('id'))
+                self.logger.exception('Error running control', extra={
+                    'control_id': c.get('id'),
+                    'control_type': c.get('type'),
+                })
                 results.append({
                     'id': c.get('id'),
                     'description': c.get('description'),
