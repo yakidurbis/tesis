@@ -16,7 +16,9 @@ from pathlib import Path
 from .engine import ScannerEngine
 from .drift import detect_drift
 from .log import setup_logging
+from .metrics import compute_metrics, compute_trend
 from .remediation import remediate
+from .reporting import generate_html_report
 from controller.db import init_db, insert_scan_result, generate_run_id
 
 
@@ -49,6 +51,8 @@ def parse_args(argv=None):
                         help='Run continuously in watch mode')
     parser.add_argument('--interval', type=int, default=3600,
                         help='Seconds between scans in watch mode (default: 3600)')
+    parser.add_argument('--report',
+                        help='Generate HTML compliance report (path to output file)')
     return parser.parse_args(argv)
 
 
@@ -119,6 +123,23 @@ def run_scan(args, logger, db_engine=None):
                 'remediated': remediation_result['remediated'],
                 'failed': remediation_result['failed'],
             })
+
+    if args.report:
+        metrics = compute_metrics(raw_results)
+        trend = None
+        if run_id and (args.db or args.drift):
+            trend = compute_trend(db_engine or init_db(args.db_path),
+                                  args.node, run_id, metrics)
+        path = generate_html_report(
+            scan_results=raw_results,
+            output_path=args.report,
+            policy_name=engine.policy.get('policy_name', 'Unknown'),
+            policy_version=policy_version or '',
+            run_id=run_id,
+            node=args.node,
+            trend=trend,
+        )
+        logger.info('HTML report generated', extra={'path': path})
 
     return raw_results
 

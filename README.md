@@ -66,6 +66,8 @@ scm_security/
 │   ├── engine.py           # Motor de auditoría + factory de checks
 │   ├── checks.py           # Implementaciones de checks
 │   ├── drift.py            # Detección de configuration drift
+│   ├── metrics.py          # Métricas de cumplimiento CIS
+│   ├── reporting.py        # Generación de dashboard HTML
 │   └── ansible_runner.py   # Wrapper para ansible-playbook
 ├── config/
 │   ├── cis_v1.json         # Política de hardening CIS
@@ -82,7 +84,9 @@ scm_security/
 │   ├── conftest.py
 │   ├── test_checks.py
 │   ├── test_engine.py
-│   └── test_drift.py
+│   ├── test_drift.py
+│   ├── test_metrics.py
+│   └── test_reporting.py
 ├── scripts/
 │   └── scan.sh
 ├── deploy/
@@ -152,6 +156,12 @@ Ejecución periódica (watch mode):
 
 ```bash
 python -m core.scanner --policy config/cis_v1.json --db --node server01 --drift --watch --interval 3600
+```
+
+Generar reporte HTML:
+
+```bash
+python -m core.scanner --policy config/cis_v1.json --db --report report.html
 ```
 
 ---
@@ -271,6 +281,8 @@ uvicorn controller.api:app --host 0.0.0.0 --port 8000
 Endpoints:
 - `GET /api/v1/drift` — eventos de drift
 - `GET /api/v1/scans` — resultados de escaneos (filtro por `run_id`, `node`)
+- `GET /api/v1/metrics?run_id=...` — métricas de cumplimiento (score, categorías, tendencia)
+- `GET /api/v1/report?run_id=...` — dashboard HTML completo
 - `GET /api/v1/status` — estado del nodo y últimos runs
 
 ---
@@ -302,8 +314,8 @@ Endpoints:
 
 ### Fase 5
 
-- [ ] Métricas de cumplimiento (CIS score)
-- [ ] Dashboard o reporte avanzado
+- [x] Métricas de cumplimiento (CIS score)
+- [x] Dashboard o reporte avanzado (HTML)
 
 ---
 

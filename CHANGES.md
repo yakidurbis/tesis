@@ -287,3 +287,66 @@ y modo continuo (`--watch`) para monitoreo constante de configuración.
 - Añadida sección de `Ejecución periódica` con documentación de watch
   mode e instalación de systemd timer.
 - Añadidos endpoints `/api/v1/scans` y `/api/v1/status` en sección API.
+
+## 2026-05-14 — Métricas de cumplimiento y reportes HTML
+
+Commit: `4bf265c`
+
+### Resumen
+
+Implementación de métricas de cumplimiento CIS (score, categorías, tendencia)
+y generación de dashboard HTML autónomo, completando la Fase 5 del roadmap.
+
+### Cambios realizados
+
+#### core/metrics.py — Motor de métricas (nuevo)
+
+- `compute_metrics()`: calcula score CIS (pass / evaluable), total/pass/fail/error,
+  y breakdown por categoría con labels descriptivos.
+- `compute_trend()`: compara score contra el run anterior en DB (mismo nodo),
+  retorna cambio y dirección (up/down/stable).
+- Los errores se excluyen del score (solo evaluables = pass + fail).
+
+#### core/reporting.py — Dashboard HTML (nuevo)
+
+- `generate_html_report()`: produce HTML autónomo (~5.7 KB) con:
+  - Score gauge tipo dona (conic-gradient CSS, sin librerías).
+  - Cards de resumen (passed, failed, errors, total).
+  - Tabla de controles con badges de estado.
+  - Breakdown por categoría con barra de progreso.
+  - Sección de eventos de drift con severidad.
+  - Sección de tendencia vs run anterior.
+- Soporta dos modos: retorna string si `output_path=None`, escribe archivo
+  si se da ruta.
+
+#### controller/api.py — Endpoints de métricas y reporte
+
+- `GET /api/v1/metrics?run_id=...`: devuelve JSON con score, categorías y
+  tendencia. Si no se da `run_id`, usa el último.
+- `GET /api/v1/report?run_id=...`: devuelve dashboard HTML completo con
+  métricas, tendencia y eventos de drift.
+- Eliminado `os.uname()` en `/api/v1/status` (no disponible en Windows).
+
+#### core/scanner.py — Flag `--report`
+
+- Nuevo flag `--report <path>`: genera reporte HTML post-scan.
+- Calcula métricas y tendencia automáticamente si hay DB disponible.
+
+#### tests/test_metrics.py (nuevo — 8 tests)
+
+- `TestCategoryFor` (3 tests): mapeo type, fallback control_type, unknown.
+- `TestComputeMetrics` (6 tests): all pass, mixed, all error, categories,
+  labels, empty.
+
+#### tests/test_reporting.py (nuevo — 5 tests)
+
+- `TestGenerateHtmlReport`: HTML string output, file output, drift events,
+  empty results, trend data.
+
+#### README.md
+
+- Marcados `[x] Métricas de cumplimiento (CIS score)` y
+  `[x] Dashboard o reporte avanzado (HTML)` en Fase 5.
+- Añadido ejemplo de `--report` en sección de uso.
+- Añadidos endpoints `/api/v1/metrics` y `/api/v1/report` en API.
+- Añadidos `core/metrics.py` y `core/reporting.py` en estructura del proyecto.
